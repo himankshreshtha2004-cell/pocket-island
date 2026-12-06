@@ -51,8 +51,18 @@ function floorSlab(k, slot, x, z, w, d, fy) { const m = k.surf(k.b(w, 0.06, d, s
 const COT_KEY = { '0,0': 'fL', '0,1': 'fK', '0,2': 'fS', '1,0': 'fB', '1,1': 'fBa', '1,2': 'fG' };
 const COT_SLOT = { fL: ['Living room floor', LWOOD, 'wood'], fK: ['Kitchen floor', CREAM, 'ceramic', 'checks', '#dcd0b8'], fS: ['Study floor', '#b98a5c', 'wood'], fB: ['Bedroom floor', SANDC, 'fabric'], fBa: ['Bathroom floor', WHITE, 'ceramic', 'checks', '#bfe0e2'], fG: ['Gaming room floor', DUSTY, 'fabric'] };
 const COT_EXTRA = [[LWOOD, 'wood'], ['#cdbb9a', 'wood'], ['#d8c7a6', 'fabric'], ['#b98a5c', 'wood']];
+/* room sizes: rw/rd = one room's width/depth, H = wall height, cols/rows = most rooms allowed at that size */
+const COT_SIZES = { cosy: { label: 'Cosy', rw: 2.4, rd: 2.4, H: 1.8, cols: 6, rows: 5 }, roomy: { label: 'Roomy', rw: 3.2, rd: 3.2, H: 2.1, cols: 5, rows: 4 }, grand: { label: 'Grand', rw: 4.0, rd: 4.0, H: 2.4, cols: 4, rows: 3 } };
 const COT_MAX = { cols: 6, rows: 5 };
-const cotOpts = rec => { const o = Object.assign({ cols: 3, rows: 2, div: true, patio: true, open: [] }, rec && rec.opts); o.cols = clamp(o.cols | 0, 1, COT_MAX.cols); o.rows = clamp(o.rows | 0, 1, COT_MAX.rows); o.open = Array.isArray(o.open) ? o.open.filter(k => typeof k === 'string') : []; return o; };
+const ROOF_STYLES = { gable: 'Gable', hip: 'Hip', gambrel: 'Barn', shed: 'Shed', butterfly: 'Butterfly', flat: 'Flat modern' };
+const ROOF_PITCH = { low: 0.6, mid: 1, steep: 1.55 };
+const cotOpts = rec => {
+  const o = Object.assign({ cols: 3, rows: 2, div: true, patio: true, open: [], solid: [], size: 'cosy', roof: 'gable', pitch: 'mid' }, rec && rec.opts);
+  if (!COT_SIZES[o.size]) o.size = 'cosy'; if (!ROOF_STYLES[o.roof]) o.roof = 'gable'; if (!ROOF_PITCH[o.pitch]) o.pitch = 'mid'; const z = COT_SIZES[o.size];
+  o.cols = clamp(o.cols | 0, 1, z.cols); o.rows = clamp(o.rows | 0, 1, z.rows);
+  o.open = Array.isArray(o.open) ? o.open.filter(k => typeof k === 'string') : []; o.solid = Array.isArray(o.solid) ? o.solid.filter(k => typeof k === 'string') : []; return o;
+};
+const cotDims = op => { const z = COT_SIZES[op.size]; return { rw: z.rw, rd: z.rd, H: z.H, W: op.cols * z.rw, D: op.rows * z.rd }; };
 const cotRoomName = (r, c, cols) => { const k = COT_KEY[r + ',' + c]; return k ? COT_SLOT[k][0].replace(' floor', '') : `Room ${r * cols + c + 1}`; };
 const cotWallKey = (r, c) => { const k = COT_KEY[r + ',' + c]; return k ? 'w' + k.slice(1) : `w${r}_${c}`; };
 function cottageSlots(cols, rows) {
@@ -61,37 +71,99 @@ function cottageSlots(cols, rows) {
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const key = COT_KEY[r + ',' + c] || `f${r}_${c}`; const ex = COT_EXTRA[(r + c) % 4]; s[key] = COT_SLOT[key] || [`Room ${r * cols + c + 1} floor`, ex[0], ex[1]]; }
   s.deck = ['Patio', WOOD, 'wood']; return s;
 }
+
+/* ---- roofs: slopes described as a profile (z, y) running front to back, y measured up from the eaves ---- */
+function roofProfile(style, hd, rise, over) {
+  const o = over;
+  if (style === 'gable') { const sl = rise / hd; return { pts: [[hd + o, -o * sl], [0, rise], [-hd - o, -o * sl]], fill: [[hd, 0], [0, rise], [-hd, 0]] }; }
+  if (style === 'gambrel') { const kz = hd * 0.52, ky = rise * 0.66, sl = ky / (hd - kz); return { pts: [[hd + o, -o * sl], [kz, ky], [0, rise], [-kz, ky], [-hd - o, -o * sl]], fill: [[hd, 0], [kz, ky], [0, rise], [-kz, ky], [-hd, 0]] }; }
+  if (style === 'shed') { const sl = rise / (2 * hd); return { pts: [[hd + o, -o * sl], [-hd - o, rise + o * sl]], fill: [[hd, 0], [-hd, 0], [-hd, rise]] }; }
+  if (style === 'butterfly') { const ye = rise * 0.95, ym = rise * 0.12, sl = (ye - ym) / hd; return { pts: [[hd + o, ye + o * sl], [0, ym], [-hd - o, ye + o * sl]], fill: [[hd, 0], [hd, ye], [0, ym], [-hd, ye], [-hd, 0]] }; }
+  return { pts: [[hd + o, 0.1], [-hd - o, 0.1]], fill: null };
+}
+const profY = (pts, z) => { for (let i = 0; i < pts.length - 1; i++) { const [z0, y0] = pts[i], [z1, y1] = pts[i + 1]; if ((z - z0) * (z - z1) <= 0 && z0 !== z1) return y0 + (y1 - y0) * (z - z0) / (z1 - z0); } return pts[0][1]; };
+function profileRoof(k, slot, W, over, rp, eaveY, wallSlot, flat) {
+  const L = W + over * 2, thick = flat ? 0.2 : 0.16, pts = rp.pts;
+  for (let i = 0; i < pts.length - 1; i++) {
+    let [z0, y0] = pts[i], [z1, y1] = pts[i + 1]; if (z1 < z0) { [z0, z1] = [z1, z0]; [y0, y1] = [y1, y0]; }
+    const dz = z1 - z0, dy = y1 - y0, len = Math.hypot(dz, dy), th = -Math.atan2(dy, dz), mz = (z0 + z1) / 2, my = eaveY + (y0 + y1) / 2;
+    const m = k.b(L, thick, len + 0.05, slot, 0, my - thick / 2 * Math.cos(th), mz - thick / 2 * Math.sin(th), 0, 0.06); m.rotation.x = th;
+  }
+  for (let i = 1; i < pts.length - 1; i++) k.c(0.1, 0.1, L + 0.04, slot, 0, eaveY + pts[i][1] + 0.03, pts[i][0], 0, PI / 2, 14);
+  if (rp.fill && wallSlot) {
+    const sh = G('rfill' + JSON.stringify(rp.fill), () => { const s = new THREE.Shape(); rp.fill.forEach(([z, y], i) => i ? s.lineTo(-z, y) : s.moveTo(-z, y)); s.closePath(); const e = new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: false }); e.translate(0, 0, -0.06); e.rotateY(PI / 2); return e; });
+    for (const s of [-1, 1]) k.m(sh, wallSlot, s * (W / 2 - 0.06), eaveY - 0.02, 0);
+  }
+  if (flat) { // parapet lip + a little roof-top box so a flat roof still reads as a roof
+    const hd = pts[0][0], lw = 0.09;
+    for (const s of [-1, 1]) { k.b(L + 0.02, 0.2, lw, slot, 0, eaveY + 0.27, s * hd, 0, 0.03); k.b(lw, 0.2, hd * 2, slot, s * (W / 2 + over), eaveY + 0.27, 0, 0, 0.03); }
+    k.b(Math.min(1.5, W * 0.22), 0.42, Math.min(1.2, hd * 0.5), slot, -W * 0.28, eaveY + 0.42, -hd * 0.35, 0, 0.05);
+  }
+}
+/* hip roof: four slopes meeting at a ridge (a pyramid when the house is square) */
+function hipGeo(hx, hz, rise) {
+  return G(`hip${hx.toFixed(2)},${hz.toFixed(2)},${rise.toFixed(2)}`, () => {
+    const rl = Math.max(0.01, Math.abs(hx - hz)), major = hx >= hz, P = major ? [[-rl, 0], [rl, 0]] : [[0, -rl], [0, rl]], yb = -0.1;
+    const V = (x, y, z) => [x, y, z];
+    const A = V(-hx, 0, -hz), B = V(hx, 0, -hz), C = V(hx, 0, hz), D = V(-hx, 0, hz), p1 = V(P[0][0], rise, P[0][1]), p2 = V(P[1][0], rise, P[1][1]);
+    const A2 = V(-hx, yb, -hz), B2 = V(hx, yb, -hz), C2 = V(hx, yb, hz), D2 = V(-hx, yb, hz);
+    // for a tall (deep) house the ridge runs front to back: swap which faces are triangles
+    const faces = major ? [[D, C, p2, p1], [B, A, p1, p2], [A, D, p1], [C, B, p2]] : [[D, C, p2], [B, A, p1], [A, D, p2, p1], [C, B, p1, p2]];
+    const side = (a, b, a2, b2) => [a, b, b2, a2];
+    faces.push(side(A, B, A2, B2), side(B, C, B2, C2), side(C, D, C2, D2), side(D, A, D2, A2), [D2, C2, B2, A2]);
+    const pos = [], uv = [], cen = new THREE.Vector3(0, 0.1, 0), tmp = new THREE.Vector3();
+    const tri = (a, b, c) => { const n = new THREE.Vector3().subVectors(b, a).cross(tmp.subVectors(c, a)); const mid = new THREE.Vector3().add(a).add(b).add(c).multiplyScalar(1 / 3).sub(cen); if (n.lengthSq() < 1e-10) return; if (n.dot(mid) < 0) [b, c] = [c, b]; for (const q of [a, b, c]) { pos.push(q.x, q.y, q.z); uv.push(q.x * 0.35 + q.z * 0.1, q.z * 0.35 + q.y * 0.45); } };
+    for (const f of faces) { const v = f.map(q => new THREE.Vector3(...q)); for (let i = 1; i < v.length - 1; i++) tri(v[0], v[i], v[i + 1]); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
+  });
+}
+const hipY = (hx, hz, rise, x, z) => Math.max(0, Math.min(rise, Math.min(hx - Math.abs(x), hz - Math.abs(z)) * rise / Math.min(hx, hz)));
+function cottageRoof(k, op, W, D, eaveY) {
+  const style = op.roof, over = 0.4, hd = D / 2, rise = style === 'flat' ? 0 : clamp(D * 0.28 + 0.15, 0.8, 2.3) * ROOF_PITCH[op.pitch] * (style === 'gambrel' ? 1.15 : style === 'shed' || style === 'butterfly' ? 0.75 : 1);
+  const g = k.push(); g.userData.roof = true; let heightAt;
+  if (style === 'hip') { const hx = W / 2 + over, hz = hd + over; k.m(hipGeo(hx, hz, rise + 0.1), 'roof', 0, eaveY, 0); heightAt = (x, z) => hipY(hx, hz, rise + 0.1, x, z); }
+  else { const rp = roofProfile(style, hd, rise, over); profileRoof(k, 'roof', W, over, rp, eaveY, 'wall', style === 'flat'); heightAt = (x, z) => profY(rp.pts, z); }
+  k.pop(); g.userData.heightAt = heightAt; return { g, rise, heightAt };
+}
+
 def('cottage', 'Wooden cottage (expandable)', 'build', 'Houses', cottageSlots(3, 2), (k, rec) => {
   const op = cotOpts(rec), cols = op.cols, rows = op.rows; k.slots = cottageSlots(cols, rows);
-  const rw = 2.4, rd = 2.4, W = cols * rw, D = rows * rd, H = 1.8, fy = 0.28, x0 = -W / 2, z0 = -D / 2;
+  const { rw, rd, H, W, D } = cotDims(op), fy = 0.28, x0 = -W / 2, z0 = -D / 2, ff = H / 1.8;
   if (rec && rec.paint && rec.paint.inner) { for (const key of Object.keys(k.slots)) if (key[0] === 'w' && key !== 'wall' && !rec.paint[key]) rec.paint[key] = Object.assign({}, rec.paint.inner); delete rec.paint.inner; }
   const colOf = x => clamp(Math.floor((x - x0) / rw), 0, cols - 1), rowOf = z => clamp(Math.floor((D / 2 - z) / rd), 0, rows - 1);
   const colCuts = [...Array(cols - 1)].map((_, c) => x0 + rw * (c + 1)), rowCuts = [...Array(rows - 1)].map((_, r) => D / 2 - rd * (r + 1)).sort((a, b) => a - b);
   const sk = { front: u => cotWallKey(0, colOf(u)), back: u => cotWallKey(rows - 1, colOf(u)), left: u => cotWallKey(rowOf(u), 0), right: u => cotWallKey(rowOf(u), cols - 1) };
   k.b(W + 0.3, fy, D + 0.3, 'base', 0, fy / 2, 0, 0, 0.06);
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) floorSlab(k, COT_KEY[r + ',' + c] || `f${r}_${c}`, x0 + rw * (c + 0.5), D / 2 - rd * (r + 0.5), rw - 0.02, rd - 0.02, fy + 0.01);
-  const ww = { b: 0.75, t: 1.45, w: 0.95 }, dc = Math.floor((cols - 1) / 2), cx = c => x0 + rw * (c + 0.5), rz = r => D / 2 - rd * (r + 0.5);
-  const front = []; for (let c = 0; c < cols; c++) front.push(c === dc ? { c: cx(c), w: 0.9, b: 0, t: 1.45, kind: 'door' } : { c: cx(c), ...ww });
+  const open = new Set(op.open), solid = new Set(op.solid), fkey = (r, c) => COT_KEY[r + ',' + c] || `f${r}_${c}`;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) floorSlab(k, fkey(r, c), x0 + rw * (c + 0.5), D / 2 - rd * (r + 0.5), rw - 0.02, rd - 0.02, fy + 0.01);
+  if (op.div) { // where a wall has been knocked down, close the thin gap between the two floors so the joined room reads as one
+    for (let r = 0; r < rows; r++) for (let c = 1; c < cols; c++) if (open.has(`v${r}_${c}`)) floorSlab(k, fkey(r, c - 1), x0 + rw * c, D / 2 - rd * (r + 0.5), 0.03, rd - 0.02, fy + 0.01);
+    for (let r = 1; r < rows; r++) for (let c = 0; c < cols; c++) if (open.has(`h${r}_${c}`)) floorSlab(k, fkey(r - 1, c), x0 + rw * (c + 0.5), D / 2 - rd * r, rw - 0.02, 0.03, fy + 0.01);
+  }
+  const ww = { b: 0.75 * ff, t: 1.45 * ff, w: 0.95 * ff + (rw - 2.4) * 0.14 }, dc = Math.floor((cols - 1) / 2), cx = c => x0 + rw * (c + 0.5), rz = r => D / 2 - rd * (r + 0.5);
+  const front = []; for (let c = 0; c < cols; c++) front.push(c === dc ? { c: cx(c), w: 0.9 * ff, b: 0, t: 1.45 * ff, kind: 'door' } : { c: cx(c), ...ww });
   wall(k, { axis: 'x', at: D / 2, from: x0 - 0.07, to: -x0 + 0.07, H, fy, n: [0, 1], slot: 'wall', trim: 'trim', flowerBox: true, holes: front, skin: sk.front, splits: colCuts });
-  wall(k, { axis: 'x', at: -D / 2, from: x0 - 0.07, to: -x0 + 0.07, H, fy, n: [0, -1], slot: 'wall', trim: 'trim', skin: sk.back, splits: colCuts, holes: [...Array(cols)].map((_, c) => ({ c: cx(c), ...ww, w: c === dc ? 0.7 : 0.95 })) });
+  wall(k, { axis: 'x', at: -D / 2, from: x0 - 0.07, to: -x0 + 0.07, H, fy, n: [0, -1], slot: 'wall', trim: 'trim', skin: sk.back, splits: colCuts, holes: [...Array(cols)].map((_, c) => ({ c: cx(c), ...ww, w: c === dc ? ww.w * 0.75 : ww.w })) });
   for (const sg of [-1, 1]) wall(k, { axis: 'z', at: sg * W / 2, from: z0, to: -z0, H, fy, n: [sg, 0], slot: 'wall', trim: 'trim', flowerBox: sg > 0, skin: sg < 0 ? sk.left : sk.right, splits: rowCuts, holes: [...Array(rows)].map((_, r) => ({ c: -rz(r), ...ww })) });
   if (op.div) {
-    // every wall between two neighbouring rooms is its own piece: v{r}_{c} (left|right), h{r}_{c} (front|back)
-    const open = new Set(op.open);
-    for (let r = 0; r < rows; r++) for (let c = 1; c < cols; c++) { const key = `v${r}_${c}`; if (open.has(key)) continue; const za = D / 2 - rd * (r + 1), zb = D / 2 - rd * r; const g = wall(k, { axis: 'z', at: x0 + rw * c, from: za, to: zb, H, fy, n: [1, 0], inner: true, t: 0.1, skin: (u, sd) => cotWallKey(r, sd > 0 ? c : c - 1), holes: [{ c: (za + zb) / 2, w: 0.8, b: 0, t: 1.4 }] }); g.userData.part = key; }
-    for (let r = 1; r < rows; r++) for (let c = 0; c < cols; c++) { const key = `h${r}_${c}`; if (open.has(key)) continue; const xa = x0 + rw * c, xb = xa + rw; const g = wall(k, { axis: 'x', at: D / 2 - rd * r, from: xa - (c ? 0 : 0), to: xb, H, fy, n: [0, 1], inner: true, t: 0.1, skin: (u, sd) => cotWallKey(sd > 0 ? r - 1 : r, c), holes: [{ c: (xa + xb) / 2, w: 0.8, b: 0, t: 1.4 }] }); g.userData.part = key; }
+    // every wall between two neighbouring rooms is its own piece: v{r}_{c} (left|right), h{r}_{c} (front|back); knocked-down ones are simply not built
+    const dw = 0.8 * ff, dt = 1.4 * ff;
+    for (let r = 0; r < rows; r++) for (let c = 1; c < cols; c++) { const key = `v${r}_${c}`; if (open.has(key)) continue; const za = D / 2 - rd * (r + 1), zb = D / 2 - rd * r; const g = wall(k, { axis: 'z', at: x0 + rw * c, from: za, to: zb, H, fy, n: [1, 0], inner: true, t: 0.1, skin: (u, sd) => cotWallKey(r, sd > 0 ? c : c - 1), holes: solid.has(key) ? [] : [{ c: (za + zb) / 2, w: dw, b: 0, t: dt }] }); g.userData.part = key; }
+    for (let r = 1; r < rows; r++) for (let c = 0; c < cols; c++) { const key = `h${r}_${c}`; if (open.has(key)) continue; const xa = x0 + rw * c, xb = xa + rw; const g = wall(k, { axis: 'x', at: D / 2 - rd * r, from: xa, to: xb, H, fy, n: [0, 1], inner: true, t: 0.1, skin: (u, sd) => cotWallKey(sd > 0 ? r - 1 : r, c), holes: solid.has(key) ? [] : [{ c: (xa + xb) / 2, w: dw, b: 0, t: dt }] }); g.userData.part = key; }
   }
-  const rise = Math.min(2.2, D * 0.28 + 0.15);
-  const roof = gableRoof(k, 'roof', W, D, fy + H + rise, fy + H, 0.38, 'wall');
-  const chX = W / 2 - 1.2, chZ = -D / 4, chY = fy + H + rise * 0.55;
-  k.stack.push(roof); k.b(0.45, 0.9 + rise * 0.3, 0.45, 'base', chX, chY + 0.2, chZ, 0, 0.06); k.b(0.55, 0.1, 0.55, 'base', chX, chY + 0.7 + rise * 0.15, chZ, 0, 0.03); k.pop();
-  const smoke = []; for (let i = 0; i < 4; i++) { const sm = k.s(0.1, new THREE.MeshStandardMaterial({ color: '#f3efe7', roughness: 1, transparent: true, opacity: 0.5 }), chX, 0, chZ); sm.castShadow = false; sm.raycast = () => { }; smoke.push(sm); k.g.remove(sm); roof.add(sm); }
-  k.anim(t => smoke.forEach((sm, i) => { const p = (t * 0.25 + i / 4) % 1; sm.position.set(chX + Math.sin(p * 5 + i) * 0.1 + p * 0.4, chY + 0.85 + rise * 0.15 + p * 1.4, chZ); sm.scale.setScalar(0.7 + p * 2); sm.material.opacity = (1 - p) * 0.55; }));
+  const eaveY = fy + H, { g: roof, rise, heightAt } = cottageRoof(k, op, W, D, eaveY);
+  const chimney = op.chimney !== false && op.roof !== 'flat' && op.roof !== 'butterfly';
+  if (chimney) {
+    const chX = W / 2 - Math.min(1.2, rw * 0.5), chZ = -D / 4, ry = eaveY + heightAt(chX, chZ), top = ry + 0.8, bot = ry - 0.3;
+    k.stack.push(roof); k.b(0.45, top - bot, 0.45, 'base', chX, (top + bot) / 2, chZ, 0, 0.06); k.b(0.55, 0.1, 0.55, 'base', chX, top, chZ, 0, 0.03); k.pop();
+    const smoke = []; for (let i = 0; i < 4; i++) { const sm = k.s(0.1, new THREE.MeshStandardMaterial({ color: '#f3efe7', roughness: 1, transparent: true, opacity: 0.5 }), chX, 0, chZ); sm.castShadow = false; sm.raycast = () => { }; smoke.push(sm); k.g.remove(sm); roof.add(sm); }
+    k.anim(t => smoke.forEach((sm, i) => { const p = (t * 0.25 + i / 4) % 1; sm.position.set(chX + Math.sin(p * 5 + i) * 0.1 + p * 0.4, top + 0.1 + p * 1.4, chZ); sm.scale.setScalar(0.7 + p * 2); sm.material.opacity = (1 - p) * 0.55; }));
+  }
   if (op.patio) {
     const pw = Math.min(W - 0.4, Math.max(2.4, W * 0.58)), pcx = cx(dc);
     k.surf(k.b(pw, 0.14, 1.3, 'deck', pcx, fy - 0.07, D / 2 + 0.75, 0, 0.03)); k.b(1.2, 0.12, 0.35, 'deck', pcx, 0.08, D / 2 + 1.55, 0, 0.03);
-    for (const sg of [-1, 1]) { k.b(0.1, 1.5, 0.1, 'trim', pcx + sg * (pw / 2 - 0.1), fy + 0.75, D / 2 + 1.3, 0, 0.03); k.b(pw / 2 - 0.75, 0.06, 0.06, 'trim', pcx + sg * (pw / 4 + 0.32), fy + 0.5, D / 2 + 1.36, 0, 0.02); }
-    const aw = k.push(pcx, fy + 1.62, D / 2 + 0.72); aw.rotation.x = 0.22; aw.userData.roof = true; k.b(pw + 0.1, 0.08, 1.35, 'roof', 0, 0, 0, 0, 0.03); k.pop();
+    for (const sg of [-1, 1]) { k.b(0.1, 1.5 * ff, 0.1, 'trim', pcx + sg * (pw / 2 - 0.1), fy + 0.75 * ff, D / 2 + 1.3, 0, 0.03); k.b(pw / 2 - 0.75, 0.06, 0.06, 'trim', pcx + sg * (pw / 4 + 0.32), fy + 0.5, D / 2 + 1.36, 0, 0.02); }
+    const aw = k.push(pcx, fy + 1.62 * ff, D / 2 + 0.72); aw.rotation.x = 0.22; aw.userData.roof = true; k.b(pw + 0.1, 0.08, 1.35, 'roof', 0, 0, 0, 0, 0.03); k.pop();
   }
   k.interior = [x0 + 0.1, z0 + 0.1, -x0 - 0.1, -z0 - 0.1, fy + 0.01];
 }, { kind: 'building', interior: [-3.5, -2.3, 3.5, 2.3, 0.29], rooms: true, expand: true });

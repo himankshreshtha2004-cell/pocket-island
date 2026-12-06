@@ -202,14 +202,23 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 .plan{position:relative;margin:4px auto 2px;background:#fff;border-radius:12px;box-shadow:inset 0 0 0 3px var(--ink)}
 .plan .cell{position:absolute;display:grid;place-items:center;font-size:10.5px;font-weight:800;color:var(--ink2);text-align:center;line-height:1.1;padding:2px;border-radius:6px}
 .plan .edge{position:absolute;border-radius:4px;background:var(--ink);transition:background .15s,opacity .15s;cursor:pointer}
+#wallBar{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);z-index:27;padding:6px 6px 6px 14px;font-size:13px;font-weight:900;display:none;align-items:center;gap:8px;white-space:nowrap}
+#wallBar.open{display:flex}#wallBar .btn{height:36px;padding:0 12px;font-size:13px}#wallBar .ib{width:34px;height:34px}
+@media (max-width:640px){#wallBar{bottom:92px;font-size:12px;flex-wrap:wrap;justify-content:center;white-space:normal;width:calc(100% - 20px);padding:8px}#wallBar span{width:100%;text-align:center}}
+body.shot #wallBar{display:none!important}
+.roofs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.roofs button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 5px;border-radius:12px;background:rgba(70,80,75,.07);font-size:12px;font-weight:800;color:var(--ink2)}
+.roofs button svg{width:42px;height:26px;fill:var(--terra,#CA8060);stroke:var(--ink);stroke-width:1.6;stroke-linejoin:round}
+.roofs button.on{background:var(--ink);color:var(--cream)}.roofs button.on svg{stroke:var(--cream)}
+.plan .edge.solid{background:#CA8060}
 .plan .edge.open{background:repeating-linear-gradient(45deg,#d9d2c2 0 4px,transparent 4px 8px);opacity:.9}
 .plan .edge:hover{background:var(--turq)}
 .plan .door{position:absolute;bottom:-14px;font-size:10px;font-weight:900;color:var(--forest);transform:translateX(-50%)}
 .recent{display:flex;gap:6px;align-items:center;margin-bottom:8px}.recent button{width:26px;height:26px;border-radius:9px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.14),0 0 0 1px rgba(0,0,0,.06)}
 #inside{position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:21;display:none;align-items:center;gap:8px;padding:6px 6px 6px 14px;font-weight:900;font-size:13px}
-#inside.open{display:flex}#inside .btn{height:36px;padding:0 12px;font-size:13px}
+#inside.open{display:flex}#inside .btn{height:36px;padding:0 12px;font-size:13px}#inside .btn{white-space:nowrap}#inside .btn.on{background:var(--ink);color:var(--cream)}
 body.shot #inside{display:none!important}
-@media (max-width:640px){#inside{top:68px;font-size:12px}}
+@media (max-width:640px){#inside{top:68px;font-size:12px;gap:5px;padding:5px 6px;max-width:calc(100vw - 12px)}#inside #insideName{display:none}#inside .btn{padding:0 9px;font-size:12px;gap:4px}}
 @keyframes pop{from{opacity:0;transform:translate(-50%,-90%) scale(.9)}to{opacity:1}}
 #ctx .ib{width:38px;height:38px}
 #ctx .nm{font-size:12px;font-weight:900;padding:0 8px 0 6px;max-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -310,8 +319,9 @@ body.capturing #shotUI{opacity:0}
 #loader small{font-weight:700;font-size:13px;opacity:.75;max-width:320px}
 #label{position:fixed;z-index:12;pointer-events:none;font-size:12px;font-weight:900;color:var(--ink);background:rgba(251,246,236,.9);padding:3px 9px;border-radius:9px;transform:translate(-50%,-100%);display:none;box-shadow:0 3px 10px rgba(0,0,0,.12)}
 </style>
-<div id="inside" class="pill" role="status"><span id="insideName">Inside</span><button class="btn ghost" id="roomsBtn"><svg class="i"><use href="#i-expand"/></svg>Rooms</button><button class="btn ghost" id="eyeBtn"><svg class="i"><use href="#i-eye"/></svg>Eye level</button><button class="btn" id="insideExit"><svg class="i"><use href="#i-door"/></svg>Go outside</button></div>
+<div id="inside" class="pill" role="status"><span id="insideName">Inside</span><button class="btn ghost" id="roomsBtn"><svg class="i"><use href="#i-expand"/></svg>Rooms</button><button class="btn ghost" id="wallModeBtn"><svg class="i"><use href="#i-wallx"/></svg>Walls</button><button class="btn ghost" id="eyeBtn"><svg class="i"><use href="#i-eye"/></svg>Eye level</button><button class="btn" id="insideExit"><svg class="i"><use href="#i-door"/></svg>Go outside</button></div>
 <div id="hint" class="pill" role="status"><span id="hintText"></span><button id="hintBtn">Done</button></div>
+<div id="wallBar" class="pill" role="group" aria-label="Selected wall"><span id="wbText"></span><button class="btn" id="wbKnock">Knock down wall</button><button class="btn ghost" id="wbDoor">Close doorway</button><button class="ib" id="wbX" aria-label="Done"><svg class="i"><use href="#i-x"/></svg></button></div>
 <div id="toasts" aria-live="polite"></div>
 <div id="label"></div>
 <div id="modal" role="dialog" aria-modal="true"><div class="box pill" id="modalBox"></div></div>

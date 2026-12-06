@@ -1,5 +1,4 @@
-#!/usr/bin/env bash
-# Rebuilds index.html from the files in src/. Run from anywhere: ./tools/build.sh
+#!/bin/bash
 set -e
 cd "$(dirname "$0")/.."
 {
@@ -10,4 +9,4 @@ cd "$(dirname "$0")/.."
   echo '</script>'
   echo '</body></html>'
 } > index.html
-echo "Built index.html ($(wc -c < index.html) bytes)"
+wc -c index.html

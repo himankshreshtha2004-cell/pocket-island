@@ -202,14 +202,23 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 .plan{position:relative;margin:4px auto 2px;background:#fff;border-radius:12px;box-shadow:inset 0 0 0 3px var(--ink)}
 .plan .cell{position:absolute;display:grid;place-items:center;font-size:10.5px;font-weight:800;color:var(--ink2);text-align:center;line-height:1.1;padding:2px;border-radius:6px}
 .plan .edge{position:absolute;border-radius:4px;background:var(--ink);transition:background .15s,opacity .15s;cursor:pointer}
+#wallBar{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);z-index:27;padding:6px 6px 6px 14px;font-size:13px;font-weight:900;display:none;align-items:center;gap:8px;white-space:nowrap}
+#wallBar.open{display:flex}#wallBar .btn{height:36px;padding:0 12px;font-size:13px}#wallBar .ib{width:34px;height:34px}
+@media (max-width:640px){#wallBar{bottom:92px;font-size:12px;flex-wrap:wrap;justify-content:center;white-space:normal;width:calc(100% - 20px);padding:8px}#wallBar span{width:100%;text-align:center}}
+body.shot #wallBar{display:none!important}
+.roofs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.roofs button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 5px;border-radius:12px;background:rgba(70,80,75,.07);font-size:12px;font-weight:800;color:var(--ink2)}
+.roofs button svg{width:42px;height:26px;fill:var(--terra,#CA8060);stroke:var(--ink);stroke-width:1.6;stroke-linejoin:round}
+.roofs button.on{background:var(--ink);color:var(--cream)}.roofs button.on svg{stroke:var(--cream)}
+.plan .edge.solid{background:#CA8060}
 .plan .edge.open{background:repeating-linear-gradient(45deg,#d9d2c2 0 4px,transparent 4px 8px);opacity:.9}
 .plan .edge:hover{background:var(--turq)}
 .plan .door{position:absolute;bottom:-14px;font-size:10px;font-weight:900;color:var(--forest);transform:translateX(-50%)}
 .recent{display:flex;gap:6px;align-items:center;margin-bottom:8px}.recent button{width:26px;height:26px;border-radius:9px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.14),0 0 0 1px rgba(0,0,0,.06)}
 #inside{position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:21;display:none;align-items:center;gap:8px;padding:6px 6px 6px 14px;font-weight:900;font-size:13px}
-#inside.open{display:flex}#inside .btn{height:36px;padding:0 12px;font-size:13px}
+#inside.open{display:flex}#inside .btn{height:36px;padding:0 12px;font-size:13px}#inside .btn{white-space:nowrap}#inside .btn.on{background:var(--ink);color:var(--cream)}
 body.shot #inside{display:none!important}
-@media (max-width:640px){#inside{top:68px;font-size:12px}}
+@media (max-width:640px){#inside{top:68px;font-size:12px;gap:5px;padding:5px 6px;max-width:calc(100vw - 12px)}#inside #insideName{display:none}#inside .btn{padding:0 9px;font-size:12px;gap:4px}}
 @keyframes pop{from{opacity:0;transform:translate(-50%,-90%) scale(.9)}to{opacity:1}}
 #ctx .ib{width:38px;height:38px}
 #ctx .nm{font-size:12px;font-weight:900;padding:0 8px 0 6px;max-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -310,8 +319,9 @@ body.capturing #shotUI{opacity:0}
 #loader small{font-weight:700;font-size:13px;opacity:.75;max-width:320px}
 #label{position:fixed;z-index:12;pointer-events:none;font-size:12px;font-weight:900;color:var(--ink);background:rgba(251,246,236,.9);padding:3px 9px;border-radius:9px;transform:translate(-50%,-100%);display:none;box-shadow:0 3px 10px rgba(0,0,0,.12)}
 </style>
-<div id="inside" class="pill" role="status"><span id="insideName">Inside</span><button class="btn ghost" id="roomsBtn"><svg class="i"><use href="#i-expand"/></svg>Rooms</button><button class="btn ghost" id="eyeBtn"><svg class="i"><use href="#i-eye"/></svg>Eye level</button><button class="btn" id="insideExit"><svg class="i"><use href="#i-door"/></svg>Go outside</button></div>
+<div id="inside" class="pill" role="status"><span id="insideName">Inside</span><button class="btn ghost" id="roomsBtn"><svg class="i"><use href="#i-expand"/></svg>Rooms</button><button class="btn ghost" id="wallModeBtn"><svg class="i"><use href="#i-wallx"/></svg>Walls</button><button class="btn ghost" id="eyeBtn"><svg class="i"><use href="#i-eye"/></svg>Eye level</button><button class="btn" id="insideExit"><svg class="i"><use href="#i-door"/></svg>Go outside</button></div>
 <div id="hint" class="pill" role="status"><span id="hintText"></span><button id="hintBtn">Done</button></div>
+<div id="wallBar" class="pill" role="group" aria-label="Selected wall"><span id="wbText"></span><button class="btn" id="wbKnock">Knock down wall</button><button class="btn ghost" id="wbDoor">Close doorway</button><button class="ib" id="wbX" aria-label="Done"><svg class="i"><use href="#i-x"/></svg></button></div>
 <div id="toasts" aria-live="polite"></div>
 <div id="label"></div>
 <div id="modal" role="dialog" aria-modal="true"><div class="box pill" id="modalBox"></div></div>
@@ -1511,8 +1521,18 @@ function floorSlab(k, slot, x, z, w, d, fy) { const m = k.surf(k.b(w, 0.06, d, s
 const COT_KEY = { '0,0': 'fL', '0,1': 'fK', '0,2': 'fS', '1,0': 'fB', '1,1': 'fBa', '1,2': 'fG' };
 const COT_SLOT = { fL: ['Living room floor', LWOOD, 'wood'], fK: ['Kitchen floor', CREAM, 'ceramic', 'checks', '#dcd0b8'], fS: ['Study floor', '#b98a5c', 'wood'], fB: ['Bedroom floor', SANDC, 'fabric'], fBa: ['Bathroom floor', WHITE, 'ceramic', 'checks', '#bfe0e2'], fG: ['Gaming room floor', DUSTY, 'fabric'] };
 const COT_EXTRA = [[LWOOD, 'wood'], ['#cdbb9a', 'wood'], ['#d8c7a6', 'fabric'], ['#b98a5c', 'wood']];
+/* room sizes: rw/rd = one room's width/depth, H = wall height, cols/rows = most rooms allowed at that size */
+const COT_SIZES = { cosy: { label: 'Cosy', rw: 2.4, rd: 2.4, H: 1.8, cols: 6, rows: 5 }, roomy: { label: 'Roomy', rw: 3.2, rd: 3.2, H: 2.1, cols: 5, rows: 4 }, grand: { label: 'Grand', rw: 4.0, rd: 4.0, H: 2.4, cols: 4, rows: 3 } };
 const COT_MAX = { cols: 6, rows: 5 };
-const cotOpts = rec => { const o = Object.assign({ cols: 3, rows: 2, div: true, patio: true, open: [] }, rec && rec.opts); o.cols = clamp(o.cols | 0, 1, COT_MAX.cols); o.rows = clamp(o.rows | 0, 1, COT_MAX.rows); o.open = Array.isArray(o.open) ? o.open.filter(k => typeof k === 'string') : []; return o; };
+const ROOF_STYLES = { gable: 'Gable', hip: 'Hip', gambrel: 'Barn', shed: 'Shed', butterfly: 'Butterfly', flat: 'Flat modern' };
+const ROOF_PITCH = { low: 0.6, mid: 1, steep: 1.55 };
+const cotOpts = rec => {
+  const o = Object.assign({ cols: 3, rows: 2, div: true, patio: true, open: [], solid: [], size: 'cosy', roof: 'gable', pitch: 'mid' }, rec && rec.opts);
+  if (!COT_SIZES[o.size]) o.size = 'cosy'; if (!ROOF_STYLES[o.roof]) o.roof = 'gable'; if (!ROOF_PITCH[o.pitch]) o.pitch = 'mid'; const z = COT_SIZES[o.size];
+  o.cols = clamp(o.cols | 0, 1, z.cols); o.rows = clamp(o.rows | 0, 1, z.rows);
+  o.open = Array.isArray(o.open) ? o.open.filter(k => typeof k === 'string') : []; o.solid = Array.isArray(o.solid) ? o.solid.filter(k => typeof k === 'string') : []; return o;
+};
+const cotDims = op => { const z = COT_SIZES[op.size]; return { rw: z.rw, rd: z.rd, H: z.H, W: op.cols * z.rw, D: op.rows * z.rd }; };
 const cotRoomName = (r, c, cols) => { const k = COT_KEY[r + ',' + c]; return k ? COT_SLOT[k][0].replace(' floor', '') : `Room ${r * cols + c + 1}`; };
 const cotWallKey = (r, c) => { const k = COT_KEY[r + ',' + c]; return k ? 'w' + k.slice(1) : `w${r}_${c}`; };
 function cottageSlots(cols, rows) {
@@ -1521,37 +1541,99 @@ function cottageSlots(cols, rows) {
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const key = COT_KEY[r + ',' + c] || `f${r}_${c}`; const ex = COT_EXTRA[(r + c) % 4]; s[key] = COT_SLOT[key] || [`Room ${r * cols + c + 1} floor`, ex[0], ex[1]]; }
   s.deck = ['Patio', WOOD, 'wood']; return s;
 }
+
+/* ---- roofs: slopes described as a profile (z, y) running front to back, y measured up from the eaves ---- */
+function roofProfile(style, hd, rise, over) {
+  const o = over;
+  if (style === 'gable') { const sl = rise / hd; return { pts: [[hd + o, -o * sl], [0, rise], [-hd - o, -o * sl]], fill: [[hd, 0], [0, rise], [-hd, 0]] }; }
+  if (style === 'gambrel') { const kz = hd * 0.52, ky = rise * 0.66, sl = ky / (hd - kz); return { pts: [[hd + o, -o * sl], [kz, ky], [0, rise], [-kz, ky], [-hd - o, -o * sl]], fill: [[hd, 0], [kz, ky], [0, rise], [-kz, ky], [-hd, 0]] }; }
+  if (style === 'shed') { const sl = rise / (2 * hd); return { pts: [[hd + o, -o * sl], [-hd - o, rise + o * sl]], fill: [[hd, 0], [-hd, 0], [-hd, rise]] }; }
+  if (style === 'butterfly') { const ye = rise * 0.95, ym = rise * 0.12, sl = (ye - ym) / hd; return { pts: [[hd + o, ye + o * sl], [0, ym], [-hd - o, ye + o * sl]], fill: [[hd, 0], [hd, ye], [0, ym], [-hd, ye], [-hd, 0]] }; }
+  return { pts: [[hd + o, 0.1], [-hd - o, 0.1]], fill: null };
+}
+const profY = (pts, z) => { for (let i = 0; i < pts.length - 1; i++) { const [z0, y0] = pts[i], [z1, y1] = pts[i + 1]; if ((z - z0) * (z - z1) <= 0 && z0 !== z1) return y0 + (y1 - y0) * (z - z0) / (z1 - z0); } return pts[0][1]; };
+function profileRoof(k, slot, W, over, rp, eaveY, wallSlot, flat) {
+  const L = W + over * 2, thick = flat ? 0.2 : 0.16, pts = rp.pts;
+  for (let i = 0; i < pts.length - 1; i++) {
+    let [z0, y0] = pts[i], [z1, y1] = pts[i + 1]; if (z1 < z0) { [z0, z1] = [z1, z0]; [y0, y1] = [y1, y0]; }
+    const dz = z1 - z0, dy = y1 - y0, len = Math.hypot(dz, dy), th = -Math.atan2(dy, dz), mz = (z0 + z1) / 2, my = eaveY + (y0 + y1) / 2;
+    const m = k.b(L, thick, len + 0.05, slot, 0, my - thick / 2 * Math.cos(th), mz - thick / 2 * Math.sin(th), 0, 0.06); m.rotation.x = th;
+  }
+  for (let i = 1; i < pts.length - 1; i++) k.c(0.1, 0.1, L + 0.04, slot, 0, eaveY + pts[i][1] + 0.03, pts[i][0], 0, PI / 2, 14);
+  if (rp.fill && wallSlot) {
+    const sh = G('rfill' + JSON.stringify(rp.fill), () => { const s = new THREE.Shape(); rp.fill.forEach(([z, y], i) => i ? s.lineTo(-z, y) : s.moveTo(-z, y)); s.closePath(); const e = new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: false }); e.translate(0, 0, -0.06); e.rotateY(PI / 2); return e; });
+    for (const s of [-1, 1]) k.m(sh, wallSlot, s * (W / 2 - 0.06), eaveY - 0.02, 0);
+  }
+  if (flat) { // parapet lip + a little roof-top box so a flat roof still reads as a roof
+    const hd = pts[0][0], lw = 0.09;
+    for (const s of [-1, 1]) { k.b(L + 0.02, 0.2, lw, slot, 0, eaveY + 0.27, s * hd, 0, 0.03); k.b(lw, 0.2, hd * 2, slot, s * (W / 2 + over), eaveY + 0.27, 0, 0, 0.03); }
+    k.b(Math.min(1.5, W * 0.22), 0.42, Math.min(1.2, hd * 0.5), slot, -W * 0.28, eaveY + 0.42, -hd * 0.35, 0, 0.05);
+  }
+}
+/* hip roof: four slopes meeting at a ridge (a pyramid when the house is square) */
+function hipGeo(hx, hz, rise) {
+  return G(`hip${hx.toFixed(2)},${hz.toFixed(2)},${rise.toFixed(2)}`, () => {
+    const rl = Math.max(0.01, Math.abs(hx - hz)), major = hx >= hz, P = major ? [[-rl, 0], [rl, 0]] : [[0, -rl], [0, rl]], yb = -0.1;
+    const V = (x, y, z) => [x, y, z];
+    const A = V(-hx, 0, -hz), B = V(hx, 0, -hz), C = V(hx, 0, hz), D = V(-hx, 0, hz), p1 = V(P[0][0], rise, P[0][1]), p2 = V(P[1][0], rise, P[1][1]);
+    const A2 = V(-hx, yb, -hz), B2 = V(hx, yb, -hz), C2 = V(hx, yb, hz), D2 = V(-hx, yb, hz);
+    // for a tall (deep) house the ridge runs front to back: swap which faces are triangles
+    const faces = major ? [[D, C, p2, p1], [B, A, p1, p2], [A, D, p1], [C, B, p2]] : [[D, C, p2], [B, A, p1], [A, D, p2, p1], [C, B, p1, p2]];
+    const side = (a, b, a2, b2) => [a, b, b2, a2];
+    faces.push(side(A, B, A2, B2), side(B, C, B2, C2), side(C, D, C2, D2), side(D, A, D2, A2), [D2, C2, B2, A2]);
+    const pos = [], uv = [], cen = new THREE.Vector3(0, 0.1, 0), tmp = new THREE.Vector3();
+    const tri = (a, b, c) => { const n = new THREE.Vector3().subVectors(b, a).cross(tmp.subVectors(c, a)); const mid = new THREE.Vector3().add(a).add(b).add(c).multiplyScalar(1 / 3).sub(cen); if (n.lengthSq() < 1e-10) return; if (n.dot(mid) < 0) [b, c] = [c, b]; for (const q of [a, b, c]) { pos.push(q.x, q.y, q.z); uv.push(q.x * 0.35 + q.z * 0.1, q.z * 0.35 + q.y * 0.45); } };
+    for (const f of faces) { const v = f.map(q => new THREE.Vector3(...q)); for (let i = 1; i < v.length - 1; i++) tri(v[0], v[i], v[i + 1]); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
+  });
+}
+const hipY = (hx, hz, rise, x, z) => Math.max(0, Math.min(rise, Math.min(hx - Math.abs(x), hz - Math.abs(z)) * rise / Math.min(hx, hz)));
+function cottageRoof(k, op, W, D, eaveY) {
+  const style = op.roof, over = 0.4, hd = D / 2, rise = style === 'flat' ? 0 : clamp(D * 0.28 + 0.15, 0.8, 2.3) * ROOF_PITCH[op.pitch] * (style === 'gambrel' ? 1.15 : style === 'shed' || style === 'butterfly' ? 0.75 : 1);
+  const g = k.push(); g.userData.roof = true; let heightAt;
+  if (style === 'hip') { const hx = W / 2 + over, hz = hd + over; k.m(hipGeo(hx, hz, rise + 0.1), 'roof', 0, eaveY, 0); heightAt = (x, z) => hipY(hx, hz, rise + 0.1, x, z); }
+  else { const rp = roofProfile(style, hd, rise, over); profileRoof(k, 'roof', W, over, rp, eaveY, 'wall', style === 'flat'); heightAt = (x, z) => profY(rp.pts, z); }
+  k.pop(); g.userData.heightAt = heightAt; return { g, rise, heightAt };
+}
+
 def('cottage', 'Wooden cottage (expandable)', 'build', 'Houses', cottageSlots(3, 2), (k, rec) => {
   const op = cotOpts(rec), cols = op.cols, rows = op.rows; k.slots = cottageSlots(cols, rows);
-  const rw = 2.4, rd = 2.4, W = cols * rw, D = rows * rd, H = 1.8, fy = 0.28, x0 = -W / 2, z0 = -D / 2;
+  const { rw, rd, H, W, D } = cotDims(op), fy = 0.28, x0 = -W / 2, z0 = -D / 2, ff = H / 1.8;
   if (rec && rec.paint && rec.paint.inner) { for (const key of Object.keys(k.slots)) if (key[0] === 'w' && key !== 'wall' && !rec.paint[key]) rec.paint[key] = Object.assign({}, rec.paint.inner); delete rec.paint.inner; }
   const colOf = x => clamp(Math.floor((x - x0) / rw), 0, cols - 1), rowOf = z => clamp(Math.floor((D / 2 - z) / rd), 0, rows - 1);
   const colCuts = [...Array(cols - 1)].map((_, c) => x0 + rw * (c + 1)), rowCuts = [...Array(rows - 1)].map((_, r) => D / 2 - rd * (r + 1)).sort((a, b) => a - b);
   const sk = { front: u => cotWallKey(0, colOf(u)), back: u => cotWallKey(rows - 1, colOf(u)), left: u => cotWallKey(rowOf(u), 0), right: u => cotWallKey(rowOf(u), cols - 1) };
   k.b(W + 0.3, fy, D + 0.3, 'base', 0, fy / 2, 0, 0, 0.06);
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) floorSlab(k, COT_KEY[r + ',' + c] || `f${r}_${c}`, x0 + rw * (c + 0.5), D / 2 - rd * (r + 0.5), rw - 0.02, rd - 0.02, fy + 0.01);
-  const ww = { b: 0.75, t: 1.45, w: 0.95 }, dc = Math.floor((cols - 1) / 2), cx = c => x0 + rw * (c + 0.5), rz = r => D / 2 - rd * (r + 0.5);
-  const front = []; for (let c = 0; c < cols; c++) front.push(c === dc ? { c: cx(c), w: 0.9, b: 0, t: 1.45, kind: 'door' } : { c: cx(c), ...ww });
+  const open = new Set(op.open), solid = new Set(op.solid), fkey = (r, c) => COT_KEY[r + ',' + c] || `f${r}_${c}`;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) floorSlab(k, fkey(r, c), x0 + rw * (c + 0.5), D / 2 - rd * (r + 0.5), rw - 0.02, rd - 0.02, fy + 0.01);
+  if (op.div) { // where a wall has been knocked down, close the thin gap between the two floors so the joined room reads as one
+    for (let r = 0; r < rows; r++) for (let c = 1; c < cols; c++) if (open.has(`v${r}_${c}`)) floorSlab(k, fkey(r, c - 1), x0 + rw * c, D / 2 - rd * (r + 0.5), 0.03, rd - 0.02, fy + 0.01);
+    for (let r = 1; r < rows; r++) for (let c = 0; c < cols; c++) if (open.has(`h${r}_${c}`)) floorSlab(k, fkey(r - 1, c), x0 + rw * (c + 0.5), D / 2 - rd * r, rw - 0.02, 0.03, fy + 0.01);
+  }
+  const ww = { b: 0.75 * ff, t: 1.45 * ff, w: 0.95 * ff + (rw - 2.4) * 0.14 }, dc = Math.floor((cols - 1) / 2), cx = c => x0 + rw * (c + 0.5), rz = r => D / 2 - rd * (r + 0.5);
+  const front = []; for (let c = 0; c < cols; c++) front.push(c === dc ? { c: cx(c), w: 0.9 * ff, b: 0, t: 1.45 * ff, kind: 'door' } : { c: cx(c), ...ww });
   wall(k, { axis: 'x', at: D / 2, from: x0 - 0.07, to: -x0 + 0.07, H, fy, n: [0, 1], slot: 'wall', trim: 'trim', flowerBox: true, holes: front, skin: sk.front, splits: colCuts });
-  wall(k, { axis: 'x', at: -D / 2, from: x0 - 0.07, to: -x0 + 0.07, H, fy, n: [0, -1], slot: 'wall', trim: 'trim', skin: sk.back, splits: colCuts, holes: [...Array(cols)].map((_, c) => ({ c: cx(c), ...ww, w: c === dc ? 0.7 : 0.95 })) });
+  wall(k, { axis: 'x', at: -D / 2, from: x0 - 0.07, to: -x0 + 0.07, H, fy, n: [0, -1], slot: 'wall', trim: 'trim', skin: sk.back, splits: colCuts, holes: [...Array(cols)].map((_, c) => ({ c: cx(c), ...ww, w: c === dc ? ww.w * 0.75 : ww.w })) });
   for (const sg of [-1, 1]) wall(k, { axis: 'z', at: sg * W / 2, from: z0, to: -z0, H, fy, n: [sg, 0], slot: 'wall', trim: 'trim', flowerBox: sg > 0, skin: sg < 0 ? sk.left : sk.right, splits: rowCuts, holes: [...Array(rows)].map((_, r) => ({ c: -rz(r), ...ww })) });
   if (op.div) {
-    // every wall between two neighbouring rooms is its own piece: v{r}_{c} (left|right), h{r}_{c} (front|back)
-    const open = new Set(op.open);
-    for (let r = 0; r < rows; r++) for (let c = 1; c < cols; c++) { const key = `v${r}_${c}`; if (open.has(key)) continue; const za = D / 2 - rd * (r + 1), zb = D / 2 - rd * r; const g = wall(k, { axis: 'z', at: x0 + rw * c, from: za, to: zb, H, fy, n: [1, 0], inner: true, t: 0.1, skin: (u, sd) => cotWallKey(r, sd > 0 ? c : c - 1), holes: [{ c: (za + zb) / 2, w: 0.8, b: 0, t: 1.4 }] }); g.userData.part = key; }
-    for (let r = 1; r < rows; r++) for (let c = 0; c < cols; c++) { const key = `h${r}_${c}`; if (open.has(key)) continue; const xa = x0 + rw * c, xb = xa + rw; const g = wall(k, { axis: 'x', at: D / 2 - rd * r, from: xa - (c ? 0 : 0), to: xb, H, fy, n: [0, 1], inner: true, t: 0.1, skin: (u, sd) => cotWallKey(sd > 0 ? r - 1 : r, c), holes: [{ c: (xa + xb) / 2, w: 0.8, b: 0, t: 1.4 }] }); g.userData.part = key; }
+    // every wall between two neighbouring rooms is its own piece: v{r}_{c} (left|right), h{r}_{c} (front|back); knocked-down ones are simply not built
+    const dw = 0.8 * ff, dt = 1.4 * ff;
+    for (let r = 0; r < rows; r++) for (let c = 1; c < cols; c++) { const key = `v${r}_${c}`; if (open.has(key)) continue; const za = D / 2 - rd * (r + 1), zb = D / 2 - rd * r; const g = wall(k, { axis: 'z', at: x0 + rw * c, from: za, to: zb, H, fy, n: [1, 0], inner: true, t: 0.1, skin: (u, sd) => cotWallKey(r, sd > 0 ? c : c - 1), holes: solid.has(key) ? [] : [{ c: (za + zb) / 2, w: dw, b: 0, t: dt }] }); g.userData.part = key; }
+    for (let r = 1; r < rows; r++) for (let c = 0; c < cols; c++) { const key = `h${r}_${c}`; if (open.has(key)) continue; const xa = x0 + rw * c, xb = xa + rw; const g = wall(k, { axis: 'x', at: D / 2 - rd * r, from: xa, to: xb, H, fy, n: [0, 1], inner: true, t: 0.1, skin: (u, sd) => cotWallKey(sd > 0 ? r - 1 : r, c), holes: solid.has(key) ? [] : [{ c: (xa + xb) / 2, w: dw, b: 0, t: dt }] }); g.userData.part = key; }
   }
-  const rise = Math.min(2.2, D * 0.28 + 0.15);
-  const roof = gableRoof(k, 'roof', W, D, fy + H + rise, fy + H, 0.38, 'wall');
-  const chX = W / 2 - 1.2, chZ = -D / 4, chY = fy + H + rise * 0.55;
-  k.stack.push(roof); k.b(0.45, 0.9 + rise * 0.3, 0.45, 'base', chX, chY + 0.2, chZ, 0, 0.06); k.b(0.55, 0.1, 0.55, 'base', chX, chY + 0.7 + rise * 0.15, chZ, 0, 0.03); k.pop();
-  const smoke = []; for (let i = 0; i < 4; i++) { const sm = k.s(0.1, new THREE.MeshStandardMaterial({ color: '#f3efe7', roughness: 1, transparent: true, opacity: 0.5 }), chX, 0, chZ); sm.castShadow = false; sm.raycast = () => { }; smoke.push(sm); k.g.remove(sm); roof.add(sm); }
-  k.anim(t => smoke.forEach((sm, i) => { const p = (t * 0.25 + i / 4) % 1; sm.position.set(chX + Math.sin(p * 5 + i) * 0.1 + p * 0.4, chY + 0.85 + rise * 0.15 + p * 1.4, chZ); sm.scale.setScalar(0.7 + p * 2); sm.material.opacity = (1 - p) * 0.55; }));
+  const eaveY = fy + H, { g: roof, rise, heightAt } = cottageRoof(k, op, W, D, eaveY);
+  const chimney = op.chimney !== false && op.roof !== 'flat' && op.roof !== 'butterfly';
+  if (chimney) {
+    const chX = W / 2 - Math.min(1.2, rw * 0.5), chZ = -D / 4, ry = eaveY + heightAt(chX, chZ), top = ry + 0.8, bot = ry - 0.3;
+    k.stack.push(roof); k.b(0.45, top - bot, 0.45, 'base', chX, (top + bot) / 2, chZ, 0, 0.06); k.b(0.55, 0.1, 0.55, 'base', chX, top, chZ, 0, 0.03); k.pop();
+    const smoke = []; for (let i = 0; i < 4; i++) { const sm = k.s(0.1, new THREE.MeshStandardMaterial({ color: '#f3efe7', roughness: 1, transparent: true, opacity: 0.5 }), chX, 0, chZ); sm.castShadow = false; sm.raycast = () => { }; smoke.push(sm); k.g.remove(sm); roof.add(sm); }
+    k.anim(t => smoke.forEach((sm, i) => { const p = (t * 0.25 + i / 4) % 1; sm.position.set(chX + Math.sin(p * 5 + i) * 0.1 + p * 0.4, top + 0.1 + p * 1.4, chZ); sm.scale.setScalar(0.7 + p * 2); sm.material.opacity = (1 - p) * 0.55; }));
+  }
   if (op.patio) {
     const pw = Math.min(W - 0.4, Math.max(2.4, W * 0.58)), pcx = cx(dc);
     k.surf(k.b(pw, 0.14, 1.3, 'deck', pcx, fy - 0.07, D / 2 + 0.75, 0, 0.03)); k.b(1.2, 0.12, 0.35, 'deck', pcx, 0.08, D / 2 + 1.55, 0, 0.03);
-    for (const sg of [-1, 1]) { k.b(0.1, 1.5, 0.1, 'trim', pcx + sg * (pw / 2 - 0.1), fy + 0.75, D / 2 + 1.3, 0, 0.03); k.b(pw / 2 - 0.75, 0.06, 0.06, 'trim', pcx + sg * (pw / 4 + 0.32), fy + 0.5, D / 2 + 1.36, 0, 0.02); }
-    const aw = k.push(pcx, fy + 1.62, D / 2 + 0.72); aw.rotation.x = 0.22; aw.userData.roof = true; k.b(pw + 0.1, 0.08, 1.35, 'roof', 0, 0, 0, 0, 0.03); k.pop();
+    for (const sg of [-1, 1]) { k.b(0.1, 1.5 * ff, 0.1, 'trim', pcx + sg * (pw / 2 - 0.1), fy + 0.75 * ff, D / 2 + 1.3, 0, 0.03); k.b(pw / 2 - 0.75, 0.06, 0.06, 'trim', pcx + sg * (pw / 4 + 0.32), fy + 0.5, D / 2 + 1.36, 0, 0.02); }
+    const aw = k.push(pcx, fy + 1.62 * ff, D / 2 + 0.72); aw.rotation.x = 0.22; aw.userData.roof = true; k.b(pw + 0.1, 0.08, 1.35, 'roof', 0, 0, 0, 0, 0.03); k.pop();
   }
   k.interior = [x0 + 0.1, z0 + 0.1, -x0 - 0.1, -z0 - 0.1, fy + 0.01];
 }, { kind: 'building', interior: [-3.5, -2.3, 3.5, 2.3, 0.29], rooms: true, expand: true });
@@ -2524,10 +2606,12 @@ function overview() { if (insideId) exitHouse(); camCtl.g.target.set(1, 0.6, 0.5
 function enterHouse(o) {
   if (!o || !o.interior) return; insideId = o.rec.id; eyeLevel = false; select(null);
   const I = o.interior; _cv.set((I[0] + I[2]) / 2, I[4], (I[1] + I[3]) / 2).applyMatrix4(o.mat); camCtl.g.target.copy(_cv); camCtl.g.dist = Math.min(11, 3 + (I[2] - I[0]) * 0.9); camCtl.g.pitch = 0.82; camCtl.g.yaw = o.rec.r + 0.55;
-  $('#inside').classList.add('open'); $('#insideName').textContent = 'Inside the ' + o.def.name.replace(/ \(.*\)/, '').toLowerCase(); $('#eyeBtn').classList.remove('on');
+  $('#inside').classList.add('open'); $('#insideName').textContent = 'Inside the ' + o.def.name.replace(/ \(.*\)/, '').toLowerCase(); $('#eyeBtn').classList.remove('on'); wallMode = false; $('#wallModeBtn').classList.remove('on');
   if (curCat !== 'furniture') setCategory('furniture'); sfx('door'); toast('You’re inside — tap any wall or floor to recolour that room, drag to look around');
 }
-function exitHouse() { const o = insideId && OBJ.get(insideId); insideId = null; eyeLevel = false; $('#inside').classList.remove('open'); if (o) { camCtl.g.target.set(o.rec.x, 0.6, o.rec.z); } camCtl.g.dist = 18; camCtl.g.pitch = 0.8; }
+function exitHouse() { const o = insideId && OBJ.get(insideId); insideId = null; wallMode = false; $('#wallModeBtn').classList.remove('on'); selPart = null; updateWallBtn(); eyeLevel = false; $('#inside').classList.remove('open'); if (o) { camCtl.g.target.set(o.rec.x, 0.6, o.rec.z); } camCtl.g.dist = 18; camCtl.g.pitch = 0.8; }
+let wallMode = false;
+function setWallMode(v) { wallMode = !!v && !!insideId; $('#wallModeBtn').classList.toggle('on', wallMode); if (wallMode) toast('Wall mode: tap any wall to pick it — it lights up. Then knock it down or close its doorway.'); else { selPart = null; updateWallBtn(); } }
 function toggleEye() { eyeLevel = !eyeLevel; $('#eyeBtn').classList.toggle('on', eyeLevel); camCtl.g.pitch = eyeLevel ? 0.16 : 0.82; camCtl.g.dist = eyeLevel ? 4.4 : 8; }
 
 /* ================= DOLLHOUSE CUTAWAY ================= */
@@ -2544,7 +2628,7 @@ function stepCutaway() {
     for (const r of o.roofs) r.visible = !cut;
     for (const w of o.walls) { _wn.set(w.userData.wall.x, 0, w.userData.wall.z).applyAxisAngle(THREE.Object3D.DEFAULT_UP, o.rec.r); w.visible = !cut || (camIn ? _wn.dot(_cd.clone().normalize()) < 0.55 : _wn.dot(_cd) < 0.2); }
     const full = inside && camCtl.pitch < 0.55;
-    for (const w of o.inners) w.scale.y = cut && !full ? 0.4 : 1;
+    for (const w of o.inners) w.scale.y = cut && !full && !(wallMode && inside) ? 0.4 : 1;
   }
 }
 
@@ -2553,6 +2637,7 @@ const raycaster = new THREE.Raycaster(); const ndc = new THREE.Vector2();
 function setNdc(e) { const r = canvas.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); }
 function visibleChain(m) { while (m) { if (!m.visible) return false; m = m.parent; } return true; }
 function pickObject() {
+  if (wallMode && insideId && OBJ.has(insideId)) { const o = OBJ.get(insideId), ms = []; o.root.traverse(n => { if (n.userData.part) n.traverse(m => { if (m.isMesh && m !== wallHL && visibleChain(m)) ms.push(m); }); }); raycaster.setFromCamera(ndc, camera); const hs = raycaster.intersectObjects(ms, false); if (hs.length) return { o, mesh: hs[0].object, point: hs[0].point }; }
   raycaster.setFromCamera(ndc, camera); const hits = raycaster.intersectObject(world, true);
   const th = rayTerrain(raycaster.ray);
   for (const h of hits) { if (!h.object.isMesh || h.object.userData.outline || !visibleChain(h.object)) continue; if (th && th.t < h.distance - 0.05) return null; const id = h.object.userData.oid; if (id && OBJ.has(id)) return { o: OBJ.get(id), mesh: h.object, point: h.point }; }
@@ -2589,7 +2674,7 @@ function validFor(def, hit) {
 /* ================= GHOST (placement preview) ================= */
 let ghost = null, mode = 'select', placeType = null, placeRot = 0, placeRotManual = false, gridOn = false;
 function makeGhost(type) {
-  clearGhost(); const o = spawn(newRec(type, 0, 0, 0), { ghost: true }); if (!o) return;
+  clearGhost(); const o = spawn(newRec(type, 0, 0, 0, 0, placeExtra(type)), { ghost: true }); if (!o) return;
   o.root.traverse(m => { if (m.isMesh) { const src = Array.isArray(m.material) ? m.material[0] : m.material; const g = src.clone(); g.transparent = true; g.opacity = Math.min(src.opacity ?? 1, 0.62); g.depthWrite = false; if (g.emissive) g.emissive = new THREE.Color(0); m.material = g; m.castShadow = false; m.raycast = () => { }; } });
   o.root.visible = false; scene.add(o.root); ghost = o;
 }
@@ -2606,7 +2691,7 @@ function updateGhost() {
 function placeAt(keep) {
   if (!ghost || !ghost.root.visible) return; const d = CAT[placeType];
   if (!ghost.ok) { toast(d.kind === 'animal' && ['swim', 'fish'].includes(d.sp.mv) ? `${d.name} needs water` : ghost.blocker ? `No room here — the ${ghost.blocker.def.name.toLowerCase()} is in the way` : 'That spot is in the water'); sfx('nope'); return; }
-  const { x, y, z, r } = ghost.hit; const rec = newRec(placeType, x, y, z, r); const o = spawn(rec); o.popT = 0;
+  const { x, y, z, r } = ghost.hit; const rec = newRec(placeType, x, y, z, r, placeExtra(placeType)); const o = spawn(rec); o.popT = 0;
   clearWildUnder(o); levelUnder(o); fx('dust', new THREE.Vector3(x, y + 0.05, z), 6, { size: 0.35, up: 0.3, spread: 2.5, life: 0.7 }); sfx('place'); commit();
   if (keep) { toast('Placed ' + d.name + ' — keep clicking to add more'); return; }
   endPlace(); select(rec.id); quickSlot = null; renderQuick();
@@ -2637,7 +2722,7 @@ canvas.addEventListener('pointerdown', e => {
   if (mode === 'paint') { const h = pickObject(); if (h && h.mesh.userData.slot && h.o.mats[h.mesh.userData.slot]) { paintSlot(h.o, h.mesh.userData.slot, Object.assign({}, brush), true); pushRecent(brush.c); fx('spark', h.point, 6, { size: 0.16, spread: 1.5, color: brush.c }); press.painted = true; } return; }
   if (mode === 'place') return;
   const h = pickObject();
-  if (h) { const id = h.o.rec.id; press.slot = h.mesh.userData.slot; for (let q = h.mesh; q && q !== h.o.root; q = q.parent) if (q.userData.part) { press.part = q.userData.part; break; } if (h.o.def.wild) press.wild = id; else if (selection.has(id) && !e.shiftKey) { press.obj = id; press.hit = h.point; } else press.pick = id; }
+  if (h) { const id = h.o.rec.id; press.slot = h.mesh.userData.slot; for (let q = h.mesh; q && q !== h.o.root; q = q.parent) if (q.userData.part) { press.part = q.userData.part; break; } if (h.o.def.wild) press.wild = id; else if (selection.has(id) && !e.shiftKey && !wallMode) { press.obj = id; press.hit = h.point; } else press.pick = id; }
 });
 canvas.addEventListener('pointermove', e => {
   if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -2744,7 +2829,11 @@ function rotateSel(dir) {
   if (blocked) { toast('No room to turn it here — move it out a little'); sfx('nope'); } else sfx('tick');
   commit();
 }
-function deleteSel() { if (!selection.size) return; const n = selection.size; for (const id of [...selection]) { const o = OBJ.get(id); fx('dust', o.root.position.clone(), 6, { size: 0.35, up: 0.4, spread: 2.5, life: 0.6 }); despawn(id); } select(null); sfx('delete'); commit(); toast(n > 1 ? `Deleted ${n} objects` : 'Deleted — Undo brings it back'); }
+function deleteSel(force) {
+  if (!selection.size) return; const only = selection.size === 1 && OBJ.get(primarySel);
+  if (only && only.def.expand && selPart && !force) { setWall(only, selPart, 'open'); return; }
+  if (!force && [...selection].some(id => OBJ.get(id).def.kind === 'building')) { confirmBox('Delete the whole house?', 'The house disappears (Undo brings it back). To remove just one wall, tap that wall inside the house and choose “Knock down wall”.', 'Delete house', () => deleteSel(true), true); return; }
+  const n = selection.size; for (const id of [...selection]) { const o = OBJ.get(id); fx('dust', o.root.position.clone(), 6, { size: 0.35, up: 0.4, spread: 2.5, life: 0.6 }); despawn(id); } select(null); sfx('delete'); commit(); toast(n > 1 ? `Deleted ${n} objects` : 'Deleted — Undo brings it back'); }
 function duplicateSel() {
   if (!selection.size) return; const ids = []; let fail = 0;
   for (const id of selection) {
@@ -2774,21 +2863,26 @@ function levelUnder(o) {
   if (changed) { const y = cellTop(c[0], c[1]); const dy = y - o.rec.y; if (Math.abs(dy) > 0.001) { for (const q of contentsOf(o)) { q.rec.y = +(q.rec.y + dy).toFixed(3); applyXform(q); } o.rec.y = +y.toFixed(3); applyXform(o); } terrainDirty = true; }
 }
 /* expandable house */
+const placeExtra = t => t === 'cottage' ? { opts: { size: 'roomy' } } : {};
 function expandHouse(o, dc, dr, opt) {
-  const op = cotOpts(o.rec), nc = clamp(op.cols + dc, 1, COT_MAX.cols), nr = clamp(op.rows + dr, 1, COT_MAX.rows); const no = Object.assign({}, o.rec.opts, op, { cols: nc, rows: nr }, opt || {});
-  if (nc === op.cols && nr === op.rows && !opt) { toast(dc > 0 || dr > 0 ? 'That’s the biggest it gets' : 'That’s the smallest it gets'); return; }
-  const lx = (nc - op.cols) * 1.2, lz = -(nr - op.rows) * 1.2, c = Math.cos(o.rec.r), sn = Math.sin(o.rec.r);
-  const nx = o.rec.x + (lx * c + lz * sn) * o.rec.s, nz = o.rec.z + (-lx * sn + lz * c) * o.rec.s;
+  const op = cotOpts(o.rec), lim = COT_SIZES[(opt && opt.size) || op.size], nc = clamp(op.cols + dc, 1, lim.cols), nr = clamp(op.rows + dr, 1, lim.rows);
+  const no = cotOpts({ opts: Object.assign({}, o.rec.opts, op, { cols: nc, rows: nr }, opt || {}) }); no.cols = Math.min(no.cols, nc); no.rows = Math.min(no.rows, nr);
+  if (no.cols === op.cols && no.rows === op.rows && !opt) { toast(dc > 0 || dr > 0 ? 'That’s the biggest it gets' : 'That’s the smallest it gets'); return; }
+  const dO = cotDims(op), dN = cotDims(no), resize = no.size !== op.size, kx = dN.rw / dO.rw, kz = dN.rd / dO.rd;
+  const lx = (dN.W - dO.W) / 2, lz = -(dN.D - dO.D) / 2, c = Math.cos(o.rec.r), sn = Math.sin(o.rec.r), S = o.rec.s;
+  const nx = o.rec.x + (lx * c + lz * sn) * S, nz = o.rec.z + (-lx * sn + lz * c) * S;
+  /* rooms stretch from the front-left corner: carry everything inside along with them */
+  const hx0 = o.rec.x, hz0 = o.rec.z, remap = p => { const dx = p.x - hx0, dz = p.z - hz0, ox = (dx * c - dz * sn) / S, oz = (dx * sn + dz * c) / S; const nlx = (ox + dO.W / 2) * kx - dN.W / 2, nlz = dN.D / 2 - (dO.D / 2 - oz) * kz; return { x: nx + (nlx * c + nlz * sn) * S, z: nz + (-nlx * sn + nlz * c) * S }; };
   const cont = contentsOf(o); const g = spawn(Object.assign(recClone(o.rec), { opts: no, x: nx, z: nz }), { ghost: true });
   g.rec = Object.assign(recClone(o.rec), { opts: no, x: nx, z: nz }); g.mat = new THREE.Matrix4().compose(new THREE.Vector3(nx, o.rec.y, nz), new THREE.Quaternion().setFromAxisAngle(_up, o.rec.r), new THREE.Vector3(1, 1, 1).multiplyScalar(o.rec.s)); g.inv = g.mat.clone().invert();
-  const I = g.interior, out = cont.filter(q => { const pp = q.ai ? q.ai.pos : q.rec; if (zoneAt(pp.x, pp.z, pp.y) !== o.rec.id) return false; const p = q.ai ? q.ai.pos : q.rec; _v.set(p.x, 0, p.z).applyMatrix4(g.inv); return !(_v.x > I[0] && _v.x < I[2] && _v.z > I[1] && _v.z < I[3]); });
+  const I = g.interior, out = cont.filter(q => { const pp = q.ai ? q.ai.pos : q.rec; if (zoneAt(pp.x, pp.z, pp.y) !== o.rec.id) return false; const p = resize ? Object.assign({}, remap(pp)) : pp; _v.set(p.x, 0, p.z).applyMatrix4(g.inv); return !(_v.x > I[0] && _v.x < I[2] && _v.z > I[1] && _v.z < I[3]); });
   if (out.length) { toast('Empty the rooms you’re removing first: ' + [...new Set(out.map(q => q.rec.name || q.def.name.toLowerCase()))].slice(0, 3).join(', ')); sfx('nope'); return; }
   const mov = new Set([o.rec.id, ...cont.map(q => q.rec.id)]);
   const b = blockerAt(g, nx, o.rec.y, nz, o.rec.r, o.rec.s, mov, null);
   const dropG = () => g.root.traverse(m => { if (m.isMesh && m.userData.merged) m.geometry.dispose(); });
   if (b) { dropG(); toast(`Something’s in the way: the ${b.def.name.toLowerCase()} — move it first`); sfx('nope'); b.shakeT = 0.35; return; }
   for (const q of OBJ.values()) { if (mov.has(q.rec.id) || q.def.kind === 'building' || q.def.wild) continue; const p = q.ai ? q.ai.pos : q.rec; _v.set(p.x, 0, p.z).applyMatrix4(g.inv); if (_v.x > I[0] && _v.x < I[2] && _v.z > I[1] && _v.z < I[3] && !q.ai && !q.def.flat) { dropG(); toast(`Something’s in the way: the ${q.def.name.toLowerCase()} — move it first`); sfx('nope'); return; } }
-  dropG(); o.rec.opts = no; o.rec.x = +nx.toFixed(3); o.rec.z = +nz.toFixed(3); const id = o.rec.id; const rec = o.rec; despawn(id); const n = spawn(rec); n.popT = 0.2; select(id); clearWildUnder(n); levelUnder(n);
+  dropG(); o.rec.opts = no; o.rec.x = +nx.toFixed(3); o.rec.z = +nz.toFixed(3); const id = o.rec.id; const rec = o.rec; despawn(id); const n = spawn(rec); n.popT = 0.2; selPart = null; if (resize) for (const q of cont) { const pp = q.ai ? q.ai.pos : q.rec, m = remap(pp); if (q.ai) { q.ai.pos.x = m.x; q.ai.pos.z = m.z; } q.rec.x = +m.x.toFixed(3); q.rec.z = +m.z.toFixed(3); applyXform(q); } select(id); clearWildUnder(n); levelUnder(n);
   fx('dust', new THREE.Vector3(nx, rec.y + 0.2, nz), 10, { size: 0.5, up: 0.4, spread: 5, life: 0.8 }); sfx('build'); commit(); coverDirty = true;
   if (drawerMode === 'expand') renderExpandPanel($('#drawer'), n);
 }
@@ -2817,7 +2911,7 @@ $('#islandName').addEventListener('change', e => { islandName = e.target.value.t
 $('#islandName').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); e.stopPropagation(); });
 $('#zoomIn').onclick = () => camCtl.g.dist *= 0.78; $('#zoomOut').onclick = () => camCtl.g.dist *= 1.28;
 $('#rotL').onclick = () => camCtl.g.yaw += PI / 4; $('#rotR').onclick = () => camCtl.g.yaw -= PI / 4;
-$('#insideExit').onclick = exitHouse; $('#eyeBtn').onclick = toggleEye; $('#roomsBtn').onclick = () => { const o = insideId && OBJ.get(insideId); if (!o) return; if (!o.def.expand) { toast('Only the cottage can change its rooms'); return; } select(insideId); openDrawer('expand'); };
+$('#wallModeBtn').onclick = () => { const o = insideId && OBJ.get(insideId); if (!o) return; if (!o.def.expand) { toast('Only the cottage has walls you can knock down'); return; } setWallMode(!wallMode); }; $('#insideExit').onclick = exitHouse; $('#eyeBtn').onclick = toggleEye; $('#roomsBtn').onclick = () => { const o = insideId && OBJ.get(insideId); if (!o) return; if (!o.def.expand) { toast('Only the cottage can change its rooms'); return; } select(insideId); openDrawer('expand'); };
 $('#overview').onclick = overview;
 $('#peekBtn').onclick = () => { peekOn = !peekOn; $('#peekBtn').classList.toggle('on', peekOn); toast(peekOn ? 'Roofs and front walls lifted — decorate inside' : 'Houses closed up'); };
 $('#gridBtn').onclick = () => { gridOn = !gridOn; $('#gridBtn').classList.toggle('on', gridOn); toast(gridOn ? 'Snapping to grid' : 'Free placement'); };
@@ -2988,7 +3082,7 @@ $('#sizeRange').oninput = e => { const v = e.target.value / 100; $('#sizeVal').t
 $('#sizeRange').onchange = e => setScaleSel(e.target.value / 100, true);
 /* quick colour strip under the context menu: recolour anything right after placing it */
 let quickSlot = null, pickSlot = null, selPart = null;
-function updateWallBtn() { const o = primarySel && OBJ.get(primarySel), b = $('#ctx [data-act=wallx]'); b.style.display = o && o.def.expand && selPart && selection.size === 1 ? '' : 'none'; }
+function updateWallBtn() { const o = primarySel && OBJ.get(primarySel), b = $('#ctx [data-act=wallx]'), on = o && o.def.expand && selPart && selection.size === 1; b.style.display = on ? '' : 'none'; showWallBar(on ? o : null); }
 function setPart(o, slot) { if (!o || !slot || !o.slots[slot] || slot === quickSlot) return; quickSlot = curSlot2 = slot; renderQuick(); flashSlot(o, slot); if (drawerMode === 'paint') renderPaintPanel($('#drawer'), o); }
 const isRoomWall = k => k[0] === 'w' && k !== 'wall', isFloor = k => !!COT_SLOT[k] || /^f\d/.test(k);
 function renderQuick() {
@@ -3017,7 +3111,7 @@ function placeCtx() {
 /* ================= DRAWER ================= */
 let drawerMode = null, curSlot2 = null;
 function closeDrawer() { drawerMode = null; $('#drawer').classList.remove('open'); document.body.classList.remove('drawer'); }
-function openDrawer(kind) {
+function openDrawer(kind) { if (selPart) { selPart = null; updateWallBtn(); }
   const dr = $('#drawer'); drawerMode = kind; dr.classList.add('open'); document.body.classList.add('drawer');
   if (kind === 'settings') return renderSettings(dr);
   const o = OBJ.get(primarySel); if (!o) return closeDrawer();
@@ -3073,43 +3167,78 @@ function renderStylePanel(dr, o) {
   $$('.sw button[data-slot]', dr).forEach(b => b.onclick = () => { paintSlot(o, b.dataset.slot, { c: b.dataset.c }, true); commitSoon(); $$(`.sw button[data-slot="${b.dataset.slot}"]`, dr).forEach(x => x.classList.toggle('on', x === b)); });
   const nm = $('#nmIn'); nm.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') nm.blur(); }; nm.onchange = () => { o.rec.name = nm.value.trim().slice(0, 20); if (!o.rec.name) delete o.rec.name; commit(); onSelectionChange(); };
 }
+const ROOF_ICON = { gable: 'M3 21 L20 6 L37 21 Z', hip: 'M3 21 L11 9 L29 9 L37 21 Z', gambrel: 'M4 21 L9 12 L20 6 L31 12 L36 21 Z', shed: 'M3 21 L3 12 L37 5 L37 21 Z', butterfly: 'M3 6 L20 14 L37 6 L37 21 L3 21 Z', flat: 'M3 21 L3 10 L5 10 L5 8 L35 8 L35 10 L37 10 L37 21 Z' };
 function renderExpandPanel(dr, o) {
-  const op = cotOpts(o.rec);
+  const op = cotOpts(o.rec), dm = cotDims(op), lim = COT_SIZES[op.size];
   const stepper = (label, key, v, max, note) => `<div class="slotRow" style="justify-content:space-between"><b>${label}<small>${note}</small></b><div class="row" style="gap:6px"><button class="ib" data-x="${key}" data-d="-1" ${v <= 1 ? 'disabled' : ''} aria-label="Fewer ${label}"><svg class="i"><use href="#i-minus"/></svg></button><b style="min-width:22px;text-align:center;font-size:18px">${v}</b><button class="ib" data-x="${key}" data-d="1" ${v >= max ? 'disabled' : ''} aria-label="More ${label}"><svg class="i"><use href="#i-plus"/></svg></button></div></div>`;
-  dr.innerHTML = drHead('Rooms & size', 'i-house') + `<p class="note">${op.cols * op.rows} rooms now. New rooms are added to the right and towards the back, so everything already inside stays where it is.</p>
-   ${stepper('Rooms across', 'cols', op.cols, COT_MAX.cols, `${(op.cols * 2.4).toFixed(1)} m wide`)}${stepper('Rooms deep', 'rows', op.rows, COT_MAX.rows, `${(op.rows * 2.4).toFixed(1)} m deep`)}
-   <div><h5>Walls between rooms</h5><p class="note" style="margin-bottom:8px">Tap a dark line to knock that wall down and join two rooms; tap a dashed line to build it back. You can also tap a wall inside the house.</p>${planHTML(op)}</div>
+  const chips = (key, map, cur) => `<div class="chips" style="flex-wrap:wrap">${Object.entries(map).map(([k, v]) => `<button class="chip ${cur === k ? 'on' : ''}" data-ho="${key}" data-v="${k}">${v}</button>`).join('')}</div>`;
+  dr.innerHTML = drHead('House: size, rooms & roof', 'i-house') + `<p class="note">${op.cols * op.rows} rooms · ${dm.W.toFixed(1)} × ${dm.D.toFixed(1)} m. New rooms are added to the right and towards the back, so everything already inside stays where it is.</p>
+   <div><h5>Room size</h5><div class="chips" style="flex-wrap:wrap">${Object.entries(COT_SIZES).map(([k, v]) => `<button class="chip ${op.size === k ? 'on' : ''}" data-size="${k}">${v.label} · ${v.rw} m</button>`).join('')}</div><p class="note" style="margin-top:6px">Bigger rooms have taller walls, bigger doors and windows. Furniture moves with its room.</p></div>
+   ${stepper('Rooms across', 'cols', op.cols, lim.cols, `${dm.W.toFixed(1)} m wide`)}${stepper('Rooms deep', 'rows', op.rows, lim.rows, `${dm.D.toFixed(1)} m deep`)}
+   <div><h5>Roof</h5><div class="roofs">${Object.entries(ROOF_STYLES).map(([k, v]) => `<button class="${op.roof === k ? 'on' : ''}" data-ho="roof" data-v="${k}" aria-label="${v} roof"><svg viewBox="0 0 40 26"><path d="${ROOF_ICON[k]}"/></svg>${v}</button>`).join('')}</div>
+    ${op.roof === 'flat' ? '' : `<div class="row" style="margin-top:8px"><span class="lbl">Steepness</span>${chips('pitch', { low: 'Low', mid: 'Medium', steep: 'Steep' }, op.pitch)}</div>`}
+    ${op.roof === 'flat' || op.roof === 'butterfly' ? '' : `<label class="toggle"><span>Chimney</span><input type="checkbox" id="exChim" ${op.chimney !== false ? 'checked' : ''} style="width:22px;height:22px;accent-color:var(--forest)"></label>`}
+    <p class="note">Colour the roof any way you like with the paint button.</p></div>
+   <div><h5>Walls between rooms</h5><p class="note" style="margin-bottom:8px">Tap a line to change that wall: <b>wall with a doorway</b> → <b>knocked down</b> (the two rooms join into one big room) → <b>solid wall</b> → back again. You can also tap a wall inside the house and use the bar at the top.</p>${planHTML(op)}</div>
    <label class="toggle"><span>All walls between rooms</span><input type="checkbox" id="exDiv" ${op.div ? 'checked' : ''} style="width:22px;height:22px;accent-color:var(--forest)"></label>
    <label class="toggle"><span>Front patio</span><input type="checkbox" id="exPat" ${op.patio ? 'checked' : ''} style="width:22px;height:22px;accent-color:var(--forest)"></label>
    <button class="btn" id="exIn"><svg class="i"><use href="#i-door"/></svg>Go inside and decorate</button>`;
   bindClose(dr);
   $$('[data-x]', dr).forEach(b => b.onclick = () => expandHouse(o, b.dataset.x === 'cols' ? +b.dataset.d : 0, b.dataset.x === 'rows' ? +b.dataset.d : 0));
-  $$('.plan .edge', dr).forEach(b => b.onclick = () => toggleWall(OBJ.get(o.rec.id), b.dataset.k));
+  $$('[data-size]', dr).forEach(b => b.onclick = () => { if (b.dataset.size !== op.size) expandHouse(OBJ.get(o.rec.id), 0, 0, { size: b.dataset.size }); });
+  $$('[data-ho]', dr).forEach(b => b.onclick = () => setHouseOpt(OBJ.get(o.rec.id), { [b.dataset.ho]: b.dataset.v }));
+  const ch = $('#exChim'); if (ch) ch.onchange = () => setHouseOpt(OBJ.get(o.rec.id), { chimney: ch.checked });
+  $$('.plan .edge', dr).forEach(b => b.onclick = () => cycleWall(OBJ.get(o.rec.id), b.dataset.k));
   $('#exDiv').onchange = e => expandHouse(OBJ.get(o.rec.id), 0, 0, { div: e.target.checked }); $('#exPat').onchange = e => expandHouse(OBJ.get(o.rec.id), 0, 0, { patio: e.target.checked });
   $('#exIn').onclick = () => { closeDrawer(); enterHouse(OBJ.get(o.rec.id)); };
 }
+/* change a house option that doesn't move walls or footprint (roof, chimney…) */
+function setHouseOpt(o, patch) {
+  if (!o) return; o.rec.opts = Object.assign({}, o.rec.opts, cotOpts(o.rec), patch); const id = o.rec.id, rec = o.rec; despawn(id); const n = spawn(rec); n.popT = 0.18; selPart = null; select(id);
+  fx('dust', new THREE.Vector3(rec.x, rec.y + 2, rec.z), 6, { size: 0.4, up: 0.5, spread: 3, life: 0.7 }); sfx('build'); commit(); if (drawerMode === 'expand') renderExpandPanel($('#drawer'), n);
+}
+const wallState = (op, key) => op.open.includes(key) ? 'open' : op.solid.includes(key) ? 'solid' : 'door';
 function planHTML(op) {
-  const cols = op.cols, rows = op.rows, open = new Set(op.open || []), cw = Math.min(56, Math.floor(276 / cols)), ch = Math.min(48, Math.floor(200 / rows)), W = cw * cols, H = ch * rows;
+  const cols = op.cols, rows = op.rows, cw = Math.min(56, Math.floor(276 / cols)), ch = Math.min(48, Math.floor(200 / rows)), W = cw * cols, H = ch * rows;
   let h = `<div class="plan" style="width:${W + 6}px;height:${H + 6}px">`;
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const x = 3 + c * cw, y = 3 + (rows - 1 - r) * ch; h += `<div class="cell" style="left:${x}px;top:${y}px;width:${cw}px;height:${ch}px">${esc(cotRoomName(r, c, cols).replace(' room', ''))}</div>`; }
   if (op.div) {
-    for (let r = 0; r < rows; r++) for (let c = 1; c < cols; c++) { const k = `v${r}_${c}`, x = 3 + c * cw - 3, y = 3 + (rows - 1 - r) * ch + 4; h += `<button class="edge ${open.has(k) ? 'open' : ''}" data-k="${k}" style="left:${x}px;top:${y}px;width:6px;height:${ch - 8}px" aria-label="Wall between rooms"></button>`; }
-    for (let r = 1; r < rows; r++) for (let c = 0; c < cols; c++) { const k = `h${r}_${c}`, x = 3 + c * cw + 4, y = 3 + (rows - r) * ch - 3; h += `<button class="edge ${open.has(k) ? 'open' : ''}" data-k="${k}" style="left:${x}px;top:${y}px;width:${cw - 8}px;height:6px" aria-label="Wall between rooms"></button>`; }
+    for (let r = 0; r < rows; r++) for (let c = 1; c < cols; c++) { const k = `v${r}_${c}`, x = 3 + c * cw - 4, y = 3 + (rows - 1 - r) * ch + 4; h += `<button class="edge ${wallState(op, k)}" data-k="${k}" style="left:${x}px;top:${y}px;width:8px;height:${ch - 8}px" aria-label="Wall between rooms"></button>`; }
+    for (let r = 1; r < rows; r++) for (let c = 0; c < cols; c++) { const k = `h${r}_${c}`, x = 3 + c * cw + 4, y = 3 + (rows - r) * ch - 4; h += `<button class="edge ${wallState(op, k)}" data-k="${k}" style="left:${x}px;top:${y}px;width:${cw - 8}px;height:8px" aria-label="Wall between rooms"></button>`; }
   }
   return h + `<span class="door" style="left:${3 + (Math.floor((cols - 1) / 2) + 0.5) * cw}px">front door</span></div><div style="height:12px"></div>`;
 }
-/* knock down / rebuild one wall between two rooms */
-function toggleWall(o, key) {
+/* one wall between two rooms: 'door' (wall with a doorway), 'open' (knocked down — the rooms join) or 'solid' (no doorway) */
+function setWall(o, key, state) {
   if (!o || !o.def.expand) return; const op = cotOpts(o.rec); if (!op.div) { toast('Turn on walls between rooms first'); return; }
-  const open = new Set(op.open), adding = open.has(key); if (adding) open.delete(key); else open.add(key);
-  const no = Object.assign({}, o.rec.opts, op, { open: [...open] });
-  if (adding) { // rebuilding a wall: make sure nothing stands where it goes
+  const cur = wallState(op, key); if (cur === state) return;
+  const open = new Set(op.open), solid = new Set(op.solid); open.delete(key); solid.delete(key); if (state === 'open') open.add(key); if (state === 'solid') solid.add(key);
+  const no = Object.assign({}, o.rec.opts, op, { open: [...open], solid: [...solid] });
+  if (cur === 'open') { // rebuilding a wall: make sure nothing stands where it goes
     const g = spawn(Object.assign(recClone(o.rec), { opts: no }), { ghost: true }); const oldW = wallObbsAt(o, o.rec.x, o.rec.z, o.rec.r, o.rec.s), newW = wallObbsAt(g, o.rec.x, o.rec.z, o.rec.r, o.rec.s); g.root.traverse(m => { if (m.isMesh && m.userData.merged) m.geometry.dispose(); });
     for (const q of contentsOf(o)) { if (!eligible(q)) continue; const qb = colliderOf(q).obb; if (newW.some(w => obbHit(w, qb)) && !oldW.some(w => obbHit(w, qb))) { toast(`Move the ${q.def.name.toLowerCase()} out of the way first`); q.shakeT = 0.35; sfx('nope'); return; } }
   }
   o.rec.opts = no; const id = o.rec.id, rec = o.rec; despawn(id); const n = spawn(rec); n.popT = 0.15; selPart = null; select(id);
-  fx('dust', new THREE.Vector3(rec.x, rec.y + 0.6, rec.z), 8, { size: 0.45, up: 0.5, spread: 3, life: 0.8 }); sfx(adding ? 'build' : 'chop'); commit();
-  toast(adding ? 'Wall built back' : 'Wall knocked down — the two rooms are joined'); if (drawerMode === 'expand') renderExpandPanel($('#drawer'), n);
+  fx('dust', new THREE.Vector3(rec.x, rec.y + 0.6, rec.z), 8, { size: 0.45, up: 0.5, spread: 3, life: 0.8 }); sfx(state === 'open' ? 'chop' : 'build'); commit();
+  toast(state === 'open' ? 'Wall knocked down — the two rooms are now one big room' : state === 'solid' ? 'Doorway closed up' : cur === 'open' ? 'Wall built back' : 'Doorway added'); if (drawerMode === 'expand') renderExpandPanel($('#drawer'), n);
+}
+const toggleWall = (o, key) => { if (!o || !o.def.expand) return; setWall(o, key, wallState(cotOpts(o.rec), key) === 'open' ? 'door' : 'open'); };
+const cycleWall = (o, key) => { if (!o || !o.def.expand) return; setWall(o, key, { door: 'open', open: 'solid', solid: 'door' }[wallState(cotOpts(o.rec), key)]); };
+
+/* the bar that appears when you tap a wall inside a house */
+setTimeout(() => { $('#wbKnock').onclick = () => { const o = OBJ.get(primarySel); if (o && selPart) setWall(o, selPart, 'open'); }; $('#wbDoor').onclick = () => { const o = OBJ.get(primarySel); if (o && selPart) setWall(o, selPart, wallState(cotOpts(o.rec), selPart) === 'solid' ? 'door' : 'solid'); }; $('#wbX').onclick = () => { selPart = null; updateWallBtn(); }; });
+let wallHL = null;
+function setWallHL(o, key) {
+  if (wallHL) { if (wallHL.parent) wallHL.parent.remove(wallHL); wallHL.geometry.dispose(); wallHL = null; } if (!o || !key) return;
+  let g = null; o.root.traverse(n => { if (n.userData.part === key) g = n; }); if (!g) return;
+  const bb = new THREE.Box3(); g.traverse(m => { if (m.isMesh && m.geometry) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrix)); } }); if (bb.isEmpty()) return;
+  const sz = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
+  wallHL = new THREE.Mesh(new THREE.BoxGeometry(sz.x + 0.05, sz.y + 0.05, sz.z + 0.05), new THREE.MeshBasicMaterial({ color: 0xE4B653, transparent: true, opacity: 0.5, depthWrite: false })); wallHL.position.copy(c); wallHL.renderOrder = 9; wallHL.raycast = () => { }; g.add(wallHL);
+}
+function wallLabel(o, key) { const m = /^([vh])(\d+)_(\d+)$/.exec(key); if (!m) return 'Wall'; const r = +m[2], c = +m[3], cols = cotOpts(o.rec).cols, n = (rr, cc) => cotRoomName(rr, cc, cols).replace(' room', ''); return m[1] === 'v' ? `${n(r, c - 1)} | ${n(r, c)}` : `${n(r - 1, c)} | ${n(r, c)}`; }
+function showWallBar(o) {
+  const bar = $('#wallBar'); if (!o || !selPart) { bar.classList.remove('open'); setWallHL(null); return; }
+  const st = wallState(cotOpts(o.rec), selPart); $('#wbText').textContent = 'Wall: ' + wallLabel(o, selPart); $('#wbDoor').textContent = st === 'solid' ? 'Add doorway' : 'Close doorway'; bar.classList.add('open'); setWallHL(o, selPart);
 }
 function renderActPanel(dr, o) {
   dr.innerHTML = drHead('What should ' + (o.rec.name || 'they') + ' do?', 'i-play') + `<p class="note">They walk to the nearest bench, bed, plant, pet, beach or bike. Add those things nearby for more to do.</p><div class="acts">${ACTS.map(([k, n, ic]) => `<button data-a="${k}"><svg class="i"><use href="#${ic}"/></svg>${n}</button>`).join('')}</div><button class="btn ghost" id="actStop">Stop and wander</button>`;
@@ -3337,7 +3466,7 @@ function boot() {
   setTimeout(() => { $('#loader').classList.add('done'); setTimeout(() => $('#loader').remove(), 700); }, 250);
   setInterval(() => { if (!document.hidden) saveNow(); }, 20000);
   addEventListener('pagehide', saveNow); document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
-  window.__pi = { renderer, st: () => ({ mode, placeType, ghost: !!ghost, gv: ghost && ghost.root.visible, ok: ghost && ghost.ok, inside: insideId, blk: ghost && ghost.blocker && ghost.blocker.def.id }), enterHouse, exitHouse, expandHouse, trySpawnWild, hitWild, WILD, PREFS, blockerAt, fitPose, OBJ, CAT, select, startPlace, placeAt, updateGhost, setNdc, paintSlot, undo, redo, commit, saveNow, readSlot, deleteSel, HIST, camCtl, setEnv, startAct, spawn, newRec, groundY, isLand, setCategory, terr, encodeTerrain, rotateSel, duplicateSel, openDrawer, selection, ENV, THUMB, queueThumbs, camera, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, curSlot: () => curSlot };
+  window.__pi = { renderer, st: () => ({ mode, placeType, ghost: !!ghost, gv: ghost && ghost.root.visible, ok: ghost && ghost.ok, inside: insideId, blk: ghost && ghost.blocker && ghost.blocker.def.id }), enterHouse, exitHouse, expandHouse, getPart: () => selPart, setHouseOpt, setWall, cycleWall, toggleWall, trySpawnWild, hitWild, WILD, PREFS, blockerAt, fitPose, OBJ, CAT, select, startPlace, placeAt, updateGhost, setNdc, paintSlot, undo, redo, commit, saveNow, readSlot, deleteSel, HIST, camCtl, setEnv, startAct, spawn, newRec, groundY, isLand, setCategory, terr, encodeTerrain, rotateSel, duplicateSel, openDrawer, selection, ENV, THUMB, queueThumbs, camera, toScreen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, curSlot: () => curSlot, wallScreen: (id, key) => { const o = OBJ.get(id); let g = null; o.root.traverse(n => { if (n.userData.part === key) g = n; }); if (!g) return null; o.root.updateWorldMatrix(true, true); const bb = new THREE.Box3().setFromObject(g), c = bb.min.clone().lerp(bb.max, 0.2); c.y = (bb.min.y + bb.max.y) / 2; const v = c.project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; } };
 }
 try { boot(); } catch (e) { console.error(e); $('#loadText').textContent = 'Something went wrong while building the island'; loadSub(String(e && e.message || e)); }
 </script>
